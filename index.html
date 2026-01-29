@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Calculadora EDO (Separación de Variables y Exactas)</title>
+
+  <!-- MathJax (LaTeX) -->
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+  <!-- Nerdamer (CAS simbólico) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/all.min.js"></script>
+
+  <style>
+    :root{
+  /* === Tema AZUL + BLANCO === */
+  --bg:#eaf2ff;              /* fondo general */
+  --card:#ffffff;           /* tarjetas */
+  --card2:#f8fbff;
+  --text:#0f172a;            /* texto principal */
+  --muted:#475569;           /* texto secundario */
+  --accent:#2563eb;          /* azul principal */
+  --accent2:#3b82f6;         /* azul claro */
+  --good:#16a34a;
+  --bad:#dc2626;
+  --warn:#d97706;
+  --border:rgba(15,23,42,.12);
+  --shadow: 0 18px 45px rgba(37,99,235,.15);
+  --radius:18px;
+}
+
+    *{box-sizing:border-box}
+    body{
+  margin:0;
+  font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+  background:
+    radial-gradient(900px 500px at 10% 10%, rgba(37,99,235,.12), transparent 60%),
+    radial-gradient(900px 600px at 90% 30%, rgba(59,130,246,.10), transparent 55%),
+    var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  padding:24px;
+}
+
+    .wrap{max-width:980px;margin:0 auto}
+
+    header{
+      display:flex;gap:16px;align-items:flex-start;justify-content:space-between;
+      margin-bottom:18px;
+    }
+    .title{display:flex;flex-direction:column;gap:6px}
+    h1{
+      margin:0;
+      font-size: clamp(22px, 2.4vw, 32px);
+      letter-spacing:.2px;
+      line-height:1.1;
+    }
+    .subtitle{
+      margin:0;
+      color:var(--muted);
+      max-width: 70ch;
+      font-size: 14.5px;
+    }
+    .badge{
+      border:1px solid var(--border);
+      padding:10px 12px;
+      border-radius:999px;
+      color:var(--muted);
+      font-size:12.5px;
+      background:rgba(255,255,255,.03);
+      white-space:nowrap;
+    }
+    @media (max-width: 980px){
+      .badge{display:none;}
+    }
+
+    /* === MODO CASCADA (una columna) === */
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr;     /* <- antes era 2 columnas */
+      gap:16px;
+    }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      border:1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+    }
+
+    /* Efecto cascada: la 2da tarjeta “sube” un poquito y se ve escalonada */
+    .grid .card:nth-child(2){
+      margin-top:-10px;
+      transform: translateY(6px);
+    }
+
+    /* Glowy borde rosita sutil */
+    .card::before{
+      content:"";
+      position:absolute;
+      inset:-2px;
+      background: radial-gradient(700px 220px at 20% 10%, rgba(255,77,166,.18), transparent 60%),
+                  radial-gradient(700px 220px at 80% 0%, rgba(255,122,195,.14), transparent 60%);
+      pointer-events:none;
+      opacity:.9;
+      filter: blur(10px);
+      z-index:0;
+    }
+    .card > *{position:relative; z-index:1;}
+
+    .card .top{
+      padding:14px 16px;
+      display:flex;align-items:center;justify-content:space-between;gap:12px;
+      background: rgba(255,255,255,.02);
+      border-bottom:1px solid var(--border);
+    }
+    .card .top h2{
+      margin:0;
+      font-size:15px;
+      letter-spacing:.2px;
+    }
+    .card .content{padding:16px}
+
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tab{
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.02);
+      color:var(--muted);
+      padding:10px 12px;
+      border-radius: 999px;
+      cursor:pointer;
+      user-select:none;
+      transition:.15s ease;
+      font-size:13px;
+    }
+    .tab.active{
+        color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37,99,235,.15);
+  background: rgba(37,99,235,.08);
+    }
+
+    .section{margin-top:14px}
+    .label{
+      color:var(--muted);
+      font-size:12.5px;
+      margin-bottom:6px;
+      display:flex;align-items:center;gap:8px;
+    }
+    .hint{color:var(--muted); font-size:12px; opacity:.95}
+
+    input, textarea, select{
+      width:100%;
+      border-radius: 14px;
+      border:1px solid var(--border);
+      background: rgba(3, 7, 228, 0.62);
+      color: var(--text);
+      padding:12px 12px;
+      outline:none;
+      transition: .15s ease;
+      font-size: 14px;
+    }
+    textarea{min-height:84px; resize:vertical}
+    input:focus, textarea:focus{
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37,99,235,.18);
+}
+
+    .row{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+    }
+    @media (max-width: 560px){
+      .row{grid-template-columns:1fr}
+    }
+
+    .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    button{
+      border:none;
+      border-radius: 14px;
+      padding:12px 14px;
+      font-weight:650;
+      color: var(--text);
+      background: linear-gradient(135deg, rgba(255,77,166,.28), rgba(255,122,195,.22));
+      border:1px solid rgba(255,255,255,.14);
+      cursor:pointer;
+      transition: .15s ease;
+    }
+    button:hover{ transform: translateY(-1px); }
+    button.secondary{
+      background: rgba(255,255,255,.04);
+      border:1px solid var(--border);
+      color: var(--muted);
+      font-weight:600;
+    }
+
+    .pill{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:8px 10px;border-radius:999px;
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.03);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .pill.good{border-color: rgba(52,211,153,.35); color: rgba(52,211,153,.95); background: rgba(52,211,153,.08)}
+    .pill.bad{border-color: rgba(251,113,133,.45); color: rgba(251,113,133,.98); background: rgba(251,113,133,.10)}
+    .pill.warn{border-color: rgba(251,191,36,.35); color: rgba(251,191,36,.95); background: rgba(251,191,36,.08)}
+
+    .out{
+      padding:18px;
+      min-height: 420px;
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.02));
+      border-radius: var(--radius);
+      border:1px dashed rgba(255,255,255,.18);
+    }
+    .out h3{margin:0 0 12px 0; font-size:14px; color:var(--muted); letter-spacing:.2px}
+    .latex{font-size: 15px; line-height: 1.6; color: var(--text)}
+    .small{color: var(--muted); font-size: 12.5px; margin-top: 10px}
+
+    .examples{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap}
+    .chip{
+      cursor:pointer;
+      user-select:none;
+      padding:9px 10px;
+      border-radius: 999px;
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.03);
+      color: var(--muted);
+      font-size: 12.5px;
+      transition:.15s ease;
+    }
+    .chip:hover{
+      border-color: rgba(255,77,166,.45);
+      color: var(--text);
+      background: rgba(255,77,166,.07);
+    }
+
+    .footer-note{color:var(--muted); font-size:12px; margin-top:10px}
+    code.k{color: rgba(255,77,166,.95)}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+  <div>
+    <h1>Calculadora para resolver Ecuaciones Diferenciales</h1>
+    <p class="subtitle">
+      Métodos de <b>Separación de Variables</b> y <b>Ecuaciones Exactas</b>
+    </p>
+    <p class="subtitle" style="font-style: italic; font-size: 14px;">
+      Universidad Politécnica de Tapachula <br>
+      “Innovación y Tecnología al servicio de la sociedad” <br>
+      <br>
+      • Jesús Javier De la Cruz Cruz – 243502 <br>
+      • Bryan Fabrizzio Cárdenas de la Cruz – 243496 <br>
+      <br>
+      Catedrático: <br>
+      Dr. David Enrique Vázquez Ramos
+    </p>
+  </div>
+</header>
+
+
+    <div class="grid">
+      <!-- Panel de entrada -->
+      <div class="card">
+        <div class="top">
+          <h2>Entrada</h2>
+          <div id="statusPill" class="pill warn">Listo para calcular</div>
+        </div>
+        <div class="content">
+          <div class="tabs">
+            <div id="tabSep" class="tab active">Separación de variables</div>
+            <div id="tabExa" class="tab">Exactas</div>
+          </div>
+
+          <!-- Separación -->
+          <div id="panelSep" class="section">
+            <div class="label">Ecuación: <span class="hint">asume</span> &nbsp; <span class="hint">$\\dfrac{dy}{dx}=f(x)\\,g(y)$</span></div>
+            <div class="row">
+              <div>
+                <div class="label">f(x)</div>
+                <input id="fx" placeholder="Ej: x^2 + 1" />
+              </div>
+              <div>
+                <div class="label">g(y)</div>
+                <input id="gy" placeholder="Ej: y*(1+y)" />
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="label">Condición inicial (opcional)</div>
+              <div class="row">
+                <div>
+                  <div class="label">x₀</div>
+                  <input id="x0s" placeholder="Ej: 0" />
+                </div>
+                <div>
+                  <div class="label">y₀</div>
+                  <input id="y0s" placeholder="Ej: 1" />
+                </div>
+              </div>
+            </div>
+
+            <div class="examples">
+              <div class="chip" data-example="sep1">Ejemplo 1</div>
+              <div class="chip" data-example="sep2">Ejemplo 2</div>
+            </div>
+          </div>
+
+          <!-- Exactas -->
+          <div id="panelExa" class="section" style="display:none;">
+            <div class="label">Ecuación: <span class="hint">$M(x,y)\,dx + N(x,y)\,dy=0$</span></div>
+            <div class="row">
+              <div>
+                <div class="label">M(x,y)</div>
+                <input id="Mxy" placeholder="Ej: 2*x*y + 3" />
+              </div>
+              <div>
+                <div class="label">N(x,y)</div>
+                <input id="Nxy" placeholder="Ej: x^2 + 4*y" />
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="label">Condición inicial (opcional)</div>
+              <div class="row">
+                <div>
+                  <div class="label">x₀</div>
+                  <input id="x0e" placeholder="Ej: 1" />
+                </div>
+                <div>
+                  <div class="label">y₀</div>
+                  <input id="y0e" placeholder="Ej: 2" />
+                </div>
+              </div>
+            </div>
+
+            <div class="examples">
+              <div class="chip" data-example="exa1">Ejemplo 1</div>
+              <div class="chip" data-example="exa2">Ejemplo 2</div>
+            </div>
+          </div>
+
+          <div class="btns">
+            <button id="btnSolve">Resolver</button>
+            <button class="secondary" id="btnClear">Limpiar</button>
+            <button class="secondary" id="btnCopy">Copiar LaTeX</button>
+          </div>
+
+          <div class="footer-note">
+            Si algo no sale, revisa paréntesis y usa <code class="k">*</code>. Nerdamer maneja muchas integrales, pero no todas.
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel de salida -->
+      <div class="card">
+        <div class="top">
+          <h2>Procedimiento y Resultado</h2>
+          <div class="pill" id="modePill">Modo: Separación</div>
+        </div>
+        <div class="content">
+          <div class="out">
+            <h3>Salida</h3>
+            <div id="outLatex" class="latex">Ingresa una ecuación y presiona <b>Resolver</b>.</div>
+            <div class="small" id="outRaw"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============================
+   Helpers (Nerdamer + LaTeX)
+============================ */
+function escLatex(s){
+  return String(s)
+    .replace(/\\/g, '\\\\')
+    .replace(/\{/g, '\\{').replace(/\}/g, '\\}')
+    .replace(/_/g, '\\_');
+}
+
+// Nerdamer -> LaTeX robusto
+function toLatex(expr){
+  try{
+    return nerdamer(expr).toTeX();
+  }catch(e){
+    return escLatex(expr);
+  }
+}
+
+// Simplify string
+function simp(expr){
+  return nerdamer(expr).simplify().toString();
+}
+
+// Differentiate wrt variable
+function diff(expr, v){
+  return nerdamer(`diff(${expr},${v})`).toString();
+}
+
+// Integrate wrt variable
+function integ(expr, v){
+  return nerdamer(`integrate(${expr},${v})`).toString();
+}
+
+// Evaluate expression at x0,y0 (if provided)
+// returns {ok:boolean, value:string}
+function evalAt(expr, subs){
+  try{
+    let ne = nerdamer(expr);
+    Object.entries(subs).forEach(([k,val]) => {
+      ne = ne.sub(k, val);
+    });
+    // try numeric evaluation if possible
+    const val = ne.evaluate().toString();
+    return { ok:true, value: val };
+  }catch(e){
+    return { ok:false, value: '' };
+  }
+}
+
+function setPill(type, text){
+  const pill = document.getElementById('statusPill');
+  pill.classList.remove('good','bad','warn');
+  pill.classList.add(type);
+  pill.textContent = text;
+}
+
+function renderMath(){
+  if(window.MathJax && window.MathJax.typesetPromise){
+    MathJax.typesetClear();
+    MathJax.typesetPromise();
+  }
+}
+
+function setOutput(latex, raw=''){
+  // Limpia salida anterior (esto evita el bug de “se queda el resultado anterior”)
+  const out = document.getElementById('outLatex');
+  const rawEl = document.getElementById('outRaw');
+  out.innerHTML = latex;
+  rawEl.textContent = raw ? raw : '';
+  renderMath();
+}
+
+/* ============================
+   Solver: Separación
+   dy/dx = f(x) g(y)
+   ∫ 1/g(y) dy = ∫ f(x) dx + C
+============================ */
+function solveSeparable(){
+  const fx = document.getElementById('fx').value.trim();
+  const gy = document.getElementById('gy').value.trim();
+  const x0 = document.getElementById('x0s').value.trim();
+  const y0 = document.getElementById('y0s').value.trim();
+
+  if(!fx || !gy){
+    setPill('bad','Faltan datos');
+    setOutput('Necesitas llenar <b>f(x)</b> y <b>g(y)</b>.');
+    return;
+  }
+
+  try{
+    setPill('warn','Calculando...');
+    const invGy = simp(`1/(${gy})`);
+    const Iy = integ(invGy, 'y');
+    const Ix = integ(fx, 'x');
+
+    const IyTeX = toLatex(Iy);
+    const IxTeX = toLatex(Ix);
+    const fxTeX = toLatex(fx);
+    const gyTeX = toLatex(gy);
+    const invGyTeX = toLatex(invGy);
+
+    let steps = [];
+    steps.push(`$$\\textbf{EDO:}\\quad \\frac{dy}{dx} = (${fxTeX})\\,(${gyTeX})$$`);
+    steps.push(`$$\\frac{1}{g(y)}\\,dy = f(x)\\,dx \\quad\\Rightarrow\\quad (${invGyTeX})\\,dy = (${fxTeX})\\,dx$$`);
+    steps.push(`$$\\int (${invGyTeX})\\,dy = \\int (${fxTeX})\\,dx$$`);
+    steps.push(`$$${IyTeX} = ${IxTeX} + C$$`);
+
+    // Si hay CI, calcula C
+    let raw = `Iy(y) = ${Iy}\nIx(x) = ${Ix}\n`;
+    if(x0 !== '' && y0 !== ''){
+      const leftAt = evalAt(Iy, {y:y0});
+      const rightAt = evalAt(Ix, {x:x0});
+      if(leftAt.ok && rightAt.ok){
+        // C = Iy(y0) - Ix(x0)
+        const Cexpr = simp(`(${leftAt.value}) - (${rightAt.value})`);
+        const Ctex = toLatex(Cexpr);
+        steps.push(`$$\\textbf{Condición inicial: } y(${toLatex(x0)})=${toLatex(y0)}$$`);
+        steps.push(`$$C = ${toLatex(Iy)}\\big|_{y=${toLatex(y0)}} - ${toLatex(Ix)}\\big|_{x=${toLatex(x0)}} = ${Ctex}$$`);
+        steps.push(`$$\\boxed{${IyTeX} = ${IxTeX} + ${Ctex}}$$`);
+        raw += `CI: x0=${x0}, y0=${y0}\nC=${Cexpr}\n`;
+        setPill('good','Listo (con CI)');
+      }else{
+        steps.push(`<div class="small">⚠️ No pude evaluar la condición inicial simbólicamente. Te dejo la solución general.</div>`);
+        setPill('warn','Listo (general)');
+      }
+    } else {
+      steps.push(`$$\\boxed{${IyTeX} - ${IxTeX} = C}$$`);
+      setPill('good','Listo (general)');
+    }
+
+    setOutput(steps.join('\n'), raw);
+
+  }catch(e){
+    setPill('bad','Error al calcular');
+    setOutput(
+      `No pude resolver esta EDO con los datos dados.<br><br>
+       <b>Tips:</b> revisa paréntesis, usa <code class="k">*</code> y funciones como <code class="k">sin(x)</code>, <code class="k">ln(x)</code>.`,
+      String(e)
+    );
+  }
+}
+
+/* ============================
+   Solver: Exactas
+   M dx + N dy = 0
+   Exacta si dM/dy = dN/dx
+   ψ_x = M, ψ_y = N
+============================ */
+function solveExact(){
+  const M = document.getElementById('Mxy').value.trim();
+  const N = document.getElementById('Nxy').value.trim();
+  const x0 = document.getElementById('x0e').value.trim();
+  const y0 = document.getElementById('y0e').value.trim();
+
+  if(!M || !N){
+    setPill('bad','Faltan datos');
+    setOutput('Necesitas llenar <b>M(x,y)</b> y <b>N(x,y)</b>.');
+    return;
+  }
+
+  try{
+    setPill('warn','Calculando...');
+
+    const dMdy = simp(diff(M,'y'));
+    const dNdx = simp(diff(N,'x'));
+
+    const MTeX = toLatex(M);
+    const NTeX = toLatex(N);
+    const dMdyTeX = toLatex(dMdy);
+    const dNdxTeX = toLatex(dNdx);
+
+    let steps = [];
+    steps.push(`$$\\textbf{EDO:}\\quad (${MTeX})\\,dx + (${NTeX})\\,dy = 0$$`);
+    steps.push(`$$\\frac{\\partial M}{\\partial y} = ${dMdyTeX},\\qquad \\frac{\\partial N}{\\partial x} = ${dNdxTeX}$$`);
+
+    // check exactness: simplify difference
+    const diffExact = simp(`(${dMdy})-(${dNdx})`);
+    const isExact = (diffExact === '0');
+
+    if(!isExact){
+      steps.push(`$$\\textbf{Conclusión: } \\frac{\\partial M}{\\partial y} \\neq \\frac{\\partial N}{\\partial x}\\;\\Rightarrow\\; \\text{NO es exacta (con estos M,N).}$$`);
+      setPill('bad','No es exacta');
+      setOutput(steps.join('\n'),
+        `dM/dy = ${dMdy}\ndN/dx = ${dNdx}\nDiferencia = ${diffExact}`);
+      return;
+    }
+
+    steps.push(`$$\\textbf{Conclusión: } \\frac{\\partial M}{\\partial y} = \\frac{\\partial N}{\\partial x}\\;\\Rightarrow\\; \\text{Es exacta.}$$`);
+
+    // ψ = ∫ M dx + h(y)
+    const psi0 = integ(M,'x');              // integral wrt x
+    const dpsi0dy = simp(diff(psi0,'y'));   // ∂/∂y of that
+    const hprime = simp(`(${N}) - (${dpsi0dy})`);
+    const h = integ(hprime,'y');
+
+    const psi = simp(`(${psi0}) + (${h})`);
+
+    steps.push(`$$\\psi_x = M\\;\\Rightarrow\\; \\psi(x,y)=\\int M\\,dx + h(y)$$`);
+    steps.push(`$$\\int M\\,dx = ${toLatex(psi0)}$$`);
+    steps.push(`$$\\psi(x,y) = ${toLatex(psi0)} + h(y)$$`);
+    steps.push(`$$\\psi_y = \\frac{\\partial}{\\partial y}\\left(${toLatex(psi0)}\\right) + h'(y) = N$$`);
+    steps.push(`$$\\frac{\\partial}{\\partial y}\\left(${toLatex(psi0)}\\right) = ${toLatex(dpsi0dy)}$$`);
+    steps.push(`$$h'(y)=N-\\frac{\\partial}{\\partial y}\\left(\\int M\\,dx\\right)= ${toLatex(hprime)}$$`);
+    steps.push(`$$h(y)=\\int h'(y)\\,dy = ${toLatex(h)}$$`);
+    steps.push(`$$\\psi(x,y)= ${toLatex(psi)}$$`);
+    steps.push(`$$\\boxed{\\psi(x,y)=C\\;\\Rightarrow\\; ${toLatex(psi)} = C}$$`);
+
+    let raw = `dM/dy=${dMdy}\ndN/dx=${dNdx}\npsi0=∫M dx = ${psi0}\nd(psi0)/dy=${dpsi0dy}\nh'(y)=${hprime}\nh(y)=${h}\npsi=${psi}\n`;
+
+    // Condición inicial -> C
+    if(x0 !== '' && y0 !== ''){
+      const psiAt = evalAt(psi, {x:x0, y:y0});
+      if(psiAt.ok){
+        const Cexpr = simp(psiAt.value);
+        steps.push(`$$\\textbf{Condición inicial: } y(${toLatex(x0)})=${toLatex(y0)}$$`);
+        steps.push(`$$C = \\psi(${toLatex(x0)},${toLatex(y0)}) = ${toLatex(Cexpr)}$$`);
+        steps.push(`$$\\boxed{${toLatex(psi)} = ${toLatex(Cexpr)}}$$`);
+        raw += `CI: x0=${x0}, y0=${y0}\nC=${Cexpr}\n`;
+        setPill('good','Listo (con CI)');
+      }else{
+        steps.push(`<div class="small">⚠️ No pude evaluar la condición inicial; te dejo la forma general.</div>`);
+        setPill('warn','Listo (general)');
+      }
+    }else{
+      setPill('good','Listo (general)');
+    }
+
+    setOutput(steps.join('\n'), raw);
+
+  }catch(e){
+    setPill('bad','Error al calcular');
+    setOutput(
+      `No pude resolver como exacta con lo que ingresaste.<br><br>
+       <b>Tips:</b> revisa paréntesis, usa <code class="k">*</code>, y escribe funciones válidas (<code class="k">sin</code>, <code class="k">cos</code>, <code class="k">ln</code>).`,
+      String(e)
+    );
+  }
+}
+
+/* ============================
+   UI / Events
+============================ */
+function setMode(mode){
+  const tabSep = document.getElementById('tabSep');
+  const tabExa = document.getElementById('tabExa');
+  const panelSep = document.getElementById('panelSep');
+  const panelExa = document.getElementById('panelExa');
+  const modePill = document.getElementById('modePill');
+
+  // Limpia salida al cambiar modo (para que no “se mezcle”)
+  setOutput('Cambia la entrada y presiona <b>Resolver</b>.');
+  setPill('warn','Listo para calcular');
+
+  if(mode === 'sep'){
+    tabSep.classList.add('active'); tabExa.classList.remove('active');
+    panelSep.style.display = ''; panelExa.style.display = 'none';
+    modePill.textContent = 'Modo: Separación';
+  }else{
+    tabExa.classList.add('active'); tabSep.classList.remove('active');
+    panelExa.style.display = ''; panelSep.style.display = 'none';
+    modePill.textContent = 'Modo: Exactas';
+  }
+}
+
+function currentMode(){
+  return document.getElementById('tabSep').classList.contains('active') ? 'sep' : 'exa';
+}
+
+document.getElementById('tabSep').addEventListener('click', () => setMode('sep'));
+document.getElementById('tabExa').addEventListener('click', () => setMode('exa'));
+
+document.getElementById('btnSolve').addEventListener('click', () => {
+  const mode = currentMode();
+  if(mode === 'sep') solveSeparable();
+  else solveExact();
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  // limpia inputs del modo actual
+  if(currentMode() === 'sep'){
+    ['fx','gy','x0s','y0s'].forEach(id => document.getElementById(id).value='');
+  }else{
+    ['Mxy','Nxy','x0e','y0e'].forEach(id => document.getElementById(id).value='');
+  }
+  setPill('warn','Listo para calcular');
+  setOutput('Listo. Ingresa una ecuación y presiona <b>Resolver</b>.');
+});
+
+document.getElementById('btnCopy').addEventListener('click', async () => {
+  const text = document.getElementById('outLatex').innerText;
+  try{
+    await navigator.clipboard.writeText(text);
+    setPill('good','LaTeX copiado');
+    setTimeout(()=>setPill('warn','Listo para calcular'), 1200);
+  }catch(e){
+    setPill('bad','No se pudo copiar');
+  }
+});
+
+// Ejemplos rápidos
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const ex = chip.dataset.example;
+    if(ex === 'sep1'){
+      setMode('sep');
+      document.getElementById('fx').value = "x";
+      document.getElementById('gy').value = "y";
+      document.getElementById('x0s').value = "0";
+      document.getElementById('y0s').value = "2";
+    }
+    if(ex === 'sep2'){
+      setMode('sep');
+      document.getElementById('fx').value = "1/(1+x^2)";
+      document.getElementById('gy').value = "1+y^2";
+      document.getElementById('x0s').value = "";
+      document.getElementById('y0s').value = "";
+    }
+    if(ex === 'exa1'){
+      setMode('exa');
+      document.getElementById('Mxy').value = "2*x*y + 3";
+      document.getElementById('Nxy').value = "x^2 + 4*y";
+      document.getElementById('x0e').value = "1";
+      document.getElementById('y0e').value = "2";
+    }
+    if(ex === 'exa2'){
+      setMode('exa');
+      document.getElementById('Mxy').value = "y*cos(x) + 2*x";
+      document.getElementById('Nxy').value = "sin(x) + 2*y";
+      document.getElementById('x0e').value = "";
+      document.getElementById('y0e').value = "";
+    }
+    setPill('warn','Ejemplo cargado');
+    setOutput('Ejemplo cargado. Presiona <b>Resolver</b>.');
+  });
+});
+
+// Limpia salida cuando editas inputs (para evitar confusión visual)
+['fx','gy','x0s','y0s','Mxy','Nxy','x0e','y0e'].forEach(id=>{
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    setPill('warn','Listo para calcular');
+    setOutput('Cambiaron los datos. Presiona <b>Resolver</b>.');
+  });
+});
+
+// Init
+setMode('sep');
+</script>
+</body>
+</html>
