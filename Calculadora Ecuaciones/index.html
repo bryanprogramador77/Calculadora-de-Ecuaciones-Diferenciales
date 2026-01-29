@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calculadora EDO — Separable & Exacta</title>
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- MathJax (LaTeX) -->
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['\\(', '\\)'], ['$', '$']] },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+  <!-- Nerdamer (CAS simbólico) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/nerdamer.core.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/Algebra.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/Calculus.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/Solve.min.js"></script>
+
+  <script defer src="app.js"></script>
+</head>
+
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div>
+        <h1>Calculadora EDO</h1>
+        <p class="sub">Variables separables & Ecuaciones exactas (con procedimiento en LaTeX)</p>
+      </div>
+      <div class="pill">EDO • Symbolic</div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="separable" role="tab" aria-selected="true">Variables separables</button>
+      <button class="tab" data-tab="exact" role="tab" aria-selected="false">Ecuaciones exactas</button>
+      <button class="tab" data-tab="help" role="tab" aria-selected="false">Ayuda rápida</button>
+    </nav>
+
+    <!-- Separable -->
+    <section class="panel active" id="separable" role="tabpanel">
+      <div class="card">
+        <h2>Variables separables</h2>
+        <p class="muted">
+          Forma: \( \dfrac{dy}{dx} = f(x)\,g(y)\). Tú escribes <b>f(x)</b> y <b>g(y)</b>.
+        </p>
+
+        <div class="grid2">
+          <div class="field">
+            <label>f(x)</label>
+            <input id="fx" placeholder="Ej: x^2 + 1" />
+            <div class="hint">Usa: <code>x</code>, <code>^</code>, <code>sin(x)</code>, <code>exp(x)</code>, <code>ln(x)</code></div>
+          </div>
+
+          <div class="field">
+            <label>g(y)</label>
+            <input id="gy" placeholder="Ej: y" />
+            <div class="hint">Usa: <code>y</code>, <code>^</code>, <code>sin(y)</code>, <code>exp(y)</code>, <code>ln(y)</code></div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" id="solveSeparable">Resolver</button>
+          <button class="btn" id="demoSeparable">Cargar ejemplo</button>
+          <button class="btn ghost" id="clearSeparable">Limpiar</button>
+        </div>
+
+        <div class="out">
+          <div class="outHead">
+            <h3>Resultado</h3>
+            <span class="status" id="sepStatus">Listo</span>
+          </div>
+          <div class="latex" id="sepLatex"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exact -->
+    <section class="panel" id="exact" role="tabpanel">
+      <div class="card">
+        <h2>Ecuaciones exactas</h2>
+        <p class="muted">
+          Forma: \(M(x,y)\,dx + N(x,y)\,dy = 0\).
+          La app verifica si es exacta comparando \(M_y\) y \(N_x\).
+        </p>
+
+        <div class="grid2">
+          <div class="field">
+            <label>M(x,y)</label>
+            <input id="Mxy" placeholder="Ej: 2*x*y + 1" />
+            <div class="hint">Usa: <code>x</code>, <code>y</code>, <code>^</code>, <code>sin(x)</code>, <code>ln(y)</code>, etc.</div>
+          </div>
+
+          <div class="field">
+            <label>N(x,y)</label>
+            <input id="Nxy" placeholder="Ej: x^2 + 3*y^2" />
+            <div class="hint">Recuerda poner <code>*</code> para multiplicar: <code>2*x*y</code>.</div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" id="solveExact">Verificar y resolver</button>
+          <button class="btn" id="demoExact">Cargar ejemplo</button>
+          <button class="btn ghost" id="clearExact">Limpiar</button>
+        </div>
+
+        <div class="out">
+          <div class="outHead">
+            <h3>Resultado</h3>
+            <span class="status" id="exStatus">Listo</span>
+          </div>
+          <div class="latex" id="exLatex"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Help -->
+    <section class="panel" id="help" role="tabpanel">
+      <div class="card">
+        <h2>Ayuda rápida</h2>
+        <ul class="bullets">
+          <li><b>Potencias:</b> usa <code>^</code> (ej. <code>x^2</code>).</li>
+          <li><b>Multiplicación:</b> siempre con <code>*</code> (ej. <code>2*x*y</code>).</li>
+          <li><b>Logaritmo:</b> usa <code>ln(x)</code> o <code>log(x)</code> (se convierte a <code>log</code> internamente).</li>
+          <li><b>Trig:</b> <code>sin</code>, <code>cos</code>, <code>tan</code>.</li>
+        </ul>
+
+        <div class="mini">
+          <h3>Ejemplo separable</h3>
+          <p>\(\; y'=(x^2+1)\,y\)</p>
+          <p>f(x)=<code>x^2+1</code>, g(y)=<code>y</code>.</p>
+        </div>
+
+        <div class="mini">
+          <h3>Ejemplo exacta</h3>
+          <p>\(\; (2xy+1)\,dx + (x^2+3y^2)\,dy = 0\)</p>
+          <p>M=<code>2*x*y+1</code>, N=<code>x^2+3*y^2</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      Hecho con Nerdamer + MathJax • sin backend
+    </footer>
+  </div>
+</body>
+</html>
